@@ -5,9 +5,9 @@ import { MAP_HEIGHT, MAP_WIDTH, type MapArea, type MapPoint, type StoreLayout } 
 import type { DispatchStaff } from "@/lib/dispatch";
 import styles from "./floor-plan.module.css";
 
-export function FloorPlan({ layout, floor, staff = [], selectedArea, selectedPath, pickupAreas = [], routePaths = [], nearestId, mode = "select", draftPath = [], onAreaSelect, onPathSelect, onPoint, onDraw, onAreaChange }: {
+export function FloorPlan({ layout, floor, staff = [], selectedArea, selectedPath, pickupAreas = [], pinnedAreas = [], routePaths = [], nearestId, mode = "select", draftPath = [], onAreaSelect, onPathSelect, onPoint, onDraw, onAreaChange }: {
   layout: StoreLayout; floor: number; staff?: DispatchStaff[]; selectedArea?: string; selectedPath?: string;
-  pickupAreas?: string[]; routePaths?: string[]; nearestId?: number; mode?: "select" | "area" | "path";
+  pickupAreas?: string[]; pinnedAreas?: string[]; routePaths?: string[]; nearestId?: number; mode?: "select" | "area" | "path";
   draftPath?: MapPoint[]; onAreaSelect: (area: MapArea) => void; onPathSelect?: (id: string) => void;
   onAreaChange?: (id: string, patch: Partial<MapArea>) => void;
   onPoint?: (point: MapPoint) => void; onDraw?: (bounds: { x: number; y: number; width: number; height: number }) => void;
@@ -94,6 +94,21 @@ export function FloorPlan({ layout, floor, staff = [], selectedArea, selectedPat
         </g>)}
         {layout.paths.filter((path) => layout.areas.find((area) => area.id === path.from)?.floor === floor && path.transition_m === null).map((path) => <polyline key={path.id} points={line(path.points)} fill="none" stroke={selectedPath === path.id ? "#c67433" : routePaths.includes(path.id) ? "#167aa4" : "#bcc9c0"} strokeWidth={routePaths.includes(path.id) ? 4 : 2.5} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={routePaths.includes(path.id) ? "12 7" : undefined} role="button" tabIndex={onPathSelect ? 0 : undefined} aria-label={`Walkway ${layout.areas.find((area) => area.id === path.from)?.name} to ${layout.areas.find((area) => area.id === path.to)?.name}`} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onPathSelect?.(path.id); }} onKeyDown={(event) => { if (event.key === "Enter") onPathSelect?.(path.id); }} />)}
         {areas.map((area) => <circle key={`access-${area.id}`} cx={area.access.x} cy={sy(area.access.y)} r={(pickupAreas.includes(area.id) ? 5 : 3) * pixelUnit} fill={pickupAreas.includes(area.id) ? "#d9971c" : "#708779"} stroke="white" strokeWidth={1.5 * pixelUnit} pointerEvents="none" />)}
+        {areas.filter((area) => pinnedAreas.includes(area.id) || pickupAreas.includes(area.id)).map((area) => {
+          const pinX = area.x + area.width - 18 * pixelUnit;
+          const pinY = sy(area.y) + 26 * pixelUnit;
+          return (
+            <g key={`pin-${area.id}`} transform={`translate(${pinX} ${pinY}) scale(${pixelUnit})`} pointerEvents="none">
+              <path
+                d="M0,-18 C-7,-18 -12,-12 -12,-6 C-12,3 0,14 0,14 C0,14 12,3 12,-6 C12,-12 7,-18 0,-18 Z"
+                fill="#E53935"
+                stroke="#ffffff"
+                strokeWidth="2"
+              />
+              <circle cx="0" cy="-6" r="4.2" fill="#ffffff" />
+            </g>
+          );
+        })}
         {onAreaChange && mode === "select" && areas.filter((area) => area.id === selectedArea).map((area) => <g key={`handles-${area.id}`}>
           {(["nw", "ne", "sw", "se"] as const).map((corner) => <rect key={corner} x={(corner.includes("w") ? area.x : area.x + area.width) - 7 * pixelUnit} y={sy(corner.includes("n") ? area.y : area.y + area.height) - 7 * pixelUnit} width={14 * pixelUnit} height={14 * pixelUnit} rx={2 * pixelUnit} fill="white" stroke="#176140" strokeWidth={1.8 * pixelUnit} style={{ cursor: `${corner}-resize` }} onPointerDown={(event) => beginArea(event, area, corner)}><title>Drag to resize {area.name}</title></rect>)}
           <circle cx={area.access.x} cy={sy(area.access.y)} r={7 * pixelUnit} fill="#167aa4" stroke="white" strokeWidth={2 * pixelUnit} style={{ cursor: "move" }} onPointerDown={(event) => beginArea(event, area, "access")}><title>Drag the walkway connection point</title></circle>
@@ -101,7 +116,7 @@ export function FloorPlan({ layout, floor, staff = [], selectedArea, selectedPat
         {staff.filter((person) => person.current_floor === floor && person.area_id).map((person, index, people) => {
           const area = areas.find((area) => area.id === person.area_id); if (!area) return null;
           const cluster = people.filter((candidate) => candidate.area_id === person.area_id); const offset = cluster.findIndex((candidate) => candidate.user_id === person.user_id) * 34 * pixelUnit;
-          return <g key={person.user_id} transform={`translate(${area.access.x + offset} ${sy(area.access.y) - 22 * pixelUnit})`} pointerEvents="none"><title>{person.full_name}: {person.fresh ? person.availability : "Location expired"}</title><circle r={(person.user_id === nearestId ? 16 : 14) * pixelUnit} fill={person.eligible ? "#175938" : "#8c9890"} stroke={person.user_id === nearestId ? "#fff" : "#edf2ed"} strokeWidth={3 * pixelUnit} /><text textAnchor="middle" y={4 * pixelUnit} fill="white" fontSize={11 * pixelUnit} fontWeight="700">{person.full_name.split(" ").map((word) => word[0]).slice(0, 2).join("")}</text><text y={30 * pixelUnit} textAnchor="middle" className={styles.staffName} style={{ fontSize: 10 * pixelUnit, strokeWidth: 3 * pixelUnit }}>{person.full_name}</text></g>;
+          return <g key={person.user_id} transform={`translate(${area.access.x + offset} ${sy(area.access.y) - 22 * pixelUnit})`} pointerEvents="none"><title suppressHydrationWarning>{`${person.full_name}: ${person.fresh ? person.availability : "Location expired"}`}</title><circle r={(person.user_id === nearestId ? 16 : 14) * pixelUnit} fill={person.eligible ? "#175938" : "#8c9890"} stroke={person.user_id === nearestId ? "#fff" : "#edf2ed"} strokeWidth={3 * pixelUnit} suppressHydrationWarning /><text textAnchor="middle" y={4 * pixelUnit} fill="white" fontSize={11 * pixelUnit} fontWeight="700">{person.full_name.split(" ").map((word) => word[0]).slice(0, 2).join("")}</text><text y={30 * pixelUnit} textAnchor="middle" className={styles.staffName} style={{ fontSize: 10 * pixelUnit, strokeWidth: 3 * pixelUnit }}>{person.full_name}</text></g>;
         })}
         {draftPath.length > 0 && <polyline points={line(draftPath)} fill="none" stroke="#167aa4" strokeWidth="5" strokeDasharray="8 6" pointerEvents="none" />}
         {drawing && <rect x={Math.min(drawing.start.x, drawing.end.x)} y={sy(Math.min(drawing.start.y, drawing.end.y))} width={Math.abs(drawing.end.x - drawing.start.x)} height={sy(Math.abs(drawing.end.y - drawing.start.y))} fill="#d9eee3" fillOpacity="0.7" stroke="#175938" strokeDasharray="8 4" pointerEvents="none" />}

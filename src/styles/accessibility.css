@@ -108,7 +108,8 @@ html[data-contrast="high"] .sa-btn,
 html[data-contrast="high"] .sa-brand,
 html[data-contrast="high"] .sa-category-pill,
 html[data-contrast="high"] .sa-bottom-nav__item,
-html[data-contrast="high"] .sa-cta-start {
+html[data-contrast="high"] .sa-cta-start,
+html[data-contrast="high"] .sa-bell-only-link {
     text-decoration: none;
 }
 

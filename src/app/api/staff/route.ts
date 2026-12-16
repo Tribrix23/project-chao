@@ -1,10 +1,11 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { createRetrievalBatch, suggestBatches } from "@/lib/algorithms/batchingEngine";
-import { addAuditLog, getStore, nowManilaSql } from "@/lib/db";
-import { hydrateRequestsBatch, submitAssistanceRequest } from "@/lib/repositories";
-import { updateStaffPresence, staffRoster, locationOptions, DispatchError } from "@/lib/dispatch";
+import { createRetrievalBatch } from "@/lib/algorithms/batchingEngine";
+import { addAuditLog, ensureSupabaseHydrated, getStore, nowManilaSql, upsertUserToSupabase } from "@/lib/db";
+import { submitAssistanceRequest } from "@/lib/repositories";
+import { autoAssignPendingRequests, updateStaffPresence, DispatchError } from "@/lib/dispatch";
 import { getAuthUser } from "@/lib/session";
+import { getStaffPortalData, syncStaffChanges } from "@/app/staff/staff-service";
 
 export async function GET() {
   const user = await getAuthUser();
@@ -12,57 +13,18 @@ export async function GET() {
     return NextResponse.json({ ok: false, message: "Unauthorized." }, { status: 401 });
   }
 
-  const store = getStore();
-  const spMap = new Map(store.service_points.map((s) => [s.id, s.name]));
-
-  const openRaw = store.requests
-    .filter((r) => r.assigned_staff_id === user.user_id && !["Delivered", "Cancelled"].includes(r.status))
-    .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at));
-
-  const openQueue = hydrateRequestsBatch(openRaw);
-  const prioWeight: Record<string, number> = {
-    High: 1,
-    "Needs Review": 1,
-    Normal: 2,
-    Low: 3,
-  };
-  openQueue.sort((a, b) => {
-    const wa = prioWeight[a.priority_class] ?? 2;
-    const wb = prioWeight[b.priority_class] ?? 2;
-    if (wa !== wb) return wa - wb;
-    return a.created_at.localeCompare(b.created_at);
-  });
-
-  const pendingCount = openQueue.filter((r) => r.status === "Pending").length;
-  const highCount = openQueue.filter((r) => r.priority_class === "High").length;
-  const helpCalls = [...store.help_calls]
-    .filter((h) => h.status === "open")
-    .sort((a, b) => b.help_id - a.help_id)
-    .map((h) => ({
-      help_id: h.help_id,
-      help_code: h.help_code,
-      topic: h.topic,
-      customer_note: h.customer_note,
-      status: h.status,
-      created_at: h.created_at,
-      service_point_name: spMap.get(h.service_point_id) ?? "Service Desk",
-    }));
-
-  const suggestedBatches = suggestBatches(user.user_id);
+  await ensureSupabaseHydrated(true);
+  autoAssignPendingRequests();
+  const data = await getStaffPortalData(user);
 
   return NextResponse.json({
     ok: true,
-    openQueue,
-    presence: staffRoster().find((staff) => staff.user_id === user.user_id) ?? null,
-    floors: locationOptions(),
-    helpCalls,
-    kpiCounts: {
-      openCount: openQueue.length,
-      pendingCount,
-      highCount,
-      batchCount: suggestedBatches.length,
-      helpCount: helpCalls.length,
-    },
+    openQueue: data.openQueue,
+    presence: data.presence,
+    floors: data.floors,
+    layout: data.layout,
+    helpCalls: data.openHelpCalls,
+    kpiCounts: data.kpiCounts,
   });
 }
 
@@ -84,6 +46,11 @@ export async function POST(req: Request) {
     if (action === "update_presence") {
       if (user.role !== "Staff") return NextResponse.json({ ok: false, message: "Sign in as staff to update your location." }, { status: 403 });
       updateStaffPresence(user.user_id, Number(body.floor), String(body.section ?? ""), String(body.availability ?? ""), typeof body.area_id === "string" ? body.area_id : undefined);
+      const updatedStaff = store.users.find((u) => u.user_id === user.user_id);
+      if (updatedStaff) {
+        await upsertUserToSupabase(updatedStaff);
+      }
+      await syncStaffChanges();
       return NextResponse.json({ ok: true, message: "Location and availability updated." });
     }
 
@@ -178,6 +145,7 @@ export async function POST(req: Request) {
           reason !== "" ? ` (${reason})` : ""
         }`,
       });
+      await syncStaffChanges();
 
       return NextResponse.json({
         ok: true,
@@ -220,6 +188,7 @@ export async function POST(req: Request) {
         entity_id: reqId,
         details: `Overrode priority of request #${reqId} to ${newPrio}`,
       });
+      await syncStaffChanges();
 
       return NextResponse.json({
         ok: true,
@@ -231,6 +200,7 @@ export async function POST(req: Request) {
       const idsRaw = Array.isArray(body.request_ids) ? body.request_ids : [];
       const ids = idsRaw.map((v) => Number(v)).filter((v) => v > 0);
       const batchId = createRetrievalBatch(ids, user.user_id);
+      await syncStaffChanges();
       return NextResponse.json({
         ok: true,
         message: `Created retrieval batch #${batchId} (${ids.length} requests).`,
@@ -255,6 +225,7 @@ export async function POST(req: Request) {
         entity_id: batchId,
         details: `Marked retrieval batch #${batchId} as Completed.`,
       });
+      await syncStaffChanges();
 
       return NextResponse.json({
         ok: true,
@@ -278,6 +249,9 @@ export async function POST(req: Request) {
         customerNote: custNote || null,
         submittedByStaffId: user.user_id,
       });
+      if (res.ok) {
+        await syncStaffChanges();
+      }
 
       return NextResponse.json(res, { status: res.ok ? 200 : 422 });
     }

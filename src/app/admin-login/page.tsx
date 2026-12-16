@@ -16,6 +16,9 @@ export default async function AdminLoginPage() {
   if (user?.role === "Administrator") {
     redirect("/admin");
   }
+  if (user?.role === "Staff") {
+    redirect("/staff");
+  }
 
   return (
     <>

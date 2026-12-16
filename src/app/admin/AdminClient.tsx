@@ -141,6 +141,7 @@ export function AdminClient({
 
   // Catalog search & add product state
   const [pqInput, setPqInput] = useState(prodQ);
+  const [addProductOpen, setAddProductOpen] = useState(false);
   const [newProdName, setNewProdName] = useState("");
   const [newProdBrand, setNewProdBrand] = useState("");
   const [newProdCat, setNewProdCat] = useState(categories[0]?.slug ?? "pantry");
@@ -152,6 +153,8 @@ export function AdminClient({
   const [newProdShelf, setNewProdShelf] = useState("Middle Shelf");
   const [newProdImage, setNewProdImage] = useState("");
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadError, setUploadError] = useState("");
+  const [brokenImages, setBrokenImages] = useState<Record<number, boolean>>({});
 
   // Inline product edit state
   const [prodEdits, setProdEdits] = useState<
@@ -176,22 +179,56 @@ export function AdminClient({
   const [staffContact, setStaffContact] = useState("");
   const [staffPassword, setStaffPassword] = useState("");
   const [staffIdempotencyKey, setStaffIdempotencyKey] = useState(() => crypto.randomUUID());
+  const [editingStaff, setEditingStaff] = useState<{
+    user_id: number;
+    username: string;
+    full_name: string;
+    email: string;
+    contact_number: string;
+    password: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!addProductOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAddProductOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [addProductOpen]);
+
+  useEffect(() => {
+    const es = new EventSource("/api/realtime");
+    const onUpdate = () => {
+      router.refresh();
+    };
+    es.addEventListener("update", onUpdate);
+    return () => {
+      es.removeEventListener("update", onUpdate);
+      es.close();
+    };
+  }, [router]);
 
   async function uploadProductImage(file: File): Promise<string | null> {
     setUploadingImage(true);
+    setUploadError("");
     try {
       const form = new FormData();
       form.append("file", file);
       const res = await fetch("/api/upload", { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        showToast(data.message || "Could not upload image.", "error");
+        const msg = data.message || "Could not upload image.";
+        setUploadError(msg);
+        showToast(msg, "error");
         return null;
       }
-      showToast("Image uploaded to bucket.", "success");
+      showToast("Image uploaded.", "success");
       return data.url as string;
     } catch {
-      showToast("Image upload failed.", "error");
+      const msg = "Image upload failed.";
+      setUploadError(msg);
+      showToast(msg, "error");
       return null;
     } finally {
       setUploadingImage(false);
@@ -428,61 +465,114 @@ export function AdminClient({
         {activeTab === "catalog" && (
           <>
             <header className={styles.heading}><h1>Products &amp; locations</h1><span>Keep pickup locations accurate so admin can match requests with nearby staff.</span></header>
-            <form className={styles.filters} onSubmit={(event) => { event.preventDefault(); router.push(`/admin?tab=catalog&pq=${encodeURIComponent(pqInput)}`); }}>
-              <div><label htmlFor="product-search">Find a product</label><input id="product-search" type="search" placeholder="Product or section" value={pqInput} onChange={(event) => setPqInput(event.target.value)} /></div>
-              <button type="submit" className="sa-btn sa-btn--green sa-btn--sm">Search</button><Link href="/admin?tab=catalog" className={styles.textLink}>Reset</Link>
-            </form>
-            <details className={styles.createStaff}><summary>Add product</summary><p>Enter its stock and exact pickup location.</p><form className={styles.staffForm}
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const res = await postAdminAction({
-                    action: "add_product",
-                    product_name: newProdName,
-                    brand: newProdBrand,
-                    category_slug: newProdCat,
-                    price: Number(newProdPrice),
-                    stock_quantity: Number(newProdStock),
-                    floor_number: Number(newProdFloor),
-                    section: newProdSection,
-                    aisle: newProdAisle,
-                    shelf_height: newProdShelf,
-                    image_path: newProdImage || null,
-                  });
-                  if (res?.ok) {
-                    setNewProdName("");
-                    setNewProdBrand("");
-                    setNewProdImage("");
-                  }
+            <div className={styles.catalogToolbar}>
+              <form className={styles.filters} onSubmit={(event) => { event.preventDefault(); router.push(`/admin?tab=catalog&pq=${encodeURIComponent(pqInput)}`); }}>
+                <div><label htmlFor="product-search">Find a product</label><input id="product-search" type="search" placeholder="Product or section" value={pqInput} onChange={(event) => setPqInput(event.target.value)} /></div>
+                <button type="submit" className="sa-btn sa-btn--green sa-btn--sm">Search</button><Link href="/admin?tab=catalog" className={styles.textLink}>Reset</Link>
+              </form>
+              <button type="button" className="sa-btn sa-btn--green" onClick={() => { setUploadError(""); setAddProductOpen(true); }}>+ Add product</button>
+            </div>
+            {addProductOpen && (
+              <div
+                className={styles.modalBackdrop}
+                role="presentation"
+                onClick={(event) => {
+                  if (event.target === event.currentTarget) setAddProductOpen(false);
                 }}
               >
-                <div><label htmlFor="new-newProdName">Product name</label><input id="new-newProdName" type="text" value={newProdName} onChange={(event) => setNewProdName(event.target.value)} required /></div>
-                <div><label htmlFor="new-newProdBrand">Brand</label><input id="new-newProdBrand" type="text" value={newProdBrand} onChange={(event) => setNewProdBrand(event.target.value)}  /></div>
-                <div><label htmlFor="new-newProdPrice">Price (₱)</label><input id="new-newProdPrice" type="number" value={newProdPrice} onChange={(event) => setNewProdPrice(event.target.value)} min="1" step="0.01" required /></div>
-                <div><label htmlFor="new-newProdStock">Stock</label><input id="new-newProdStock" type="number" value={newProdStock} onChange={(event) => setNewProdStock(event.target.value)} min="0" step="1" required /></div>
-                <div><label htmlFor="new-newProdSection">Section</label><input id="new-newProdSection" type="text" value={newProdSection} onChange={(event) => setNewProdSection(event.target.value)} required /></div>
-                <div><label htmlFor="new-newProdAisle">Aisle</label><input id="new-newProdAisle" type="text" value={newProdAisle} onChange={(event) => setNewProdAisle(event.target.value)} required /></div>
-                <div><label htmlFor="new-newProdShelf">Shelf</label><input id="new-newProdShelf" type="text" value={newProdShelf} onChange={(event) => setNewProdShelf(event.target.value)} required /></div>
-                <div><label htmlFor="new-category">Category</label><select id="new-category" value={newProdCat} onChange={(event) => setNewProdCat(event.target.value)}>{categories.map((category) => <option key={category.id} value={category.slug}>{category.name}</option>)}</select></div>
-                <div><label htmlFor="new-floor">Floor</label><select id="new-floor" value={newProdFloor} onChange={(event) => setNewProdFloor(event.target.value)}>{[1,2,3,4,5].map((floor) => <option key={floor} value={floor}>Floor {floor}</option>)}</select></div>
-                <div><label htmlFor="new-prod-image">Product image</label><input id="new-prod-image" type="file" accept="image/*" disabled={uploadingImage} onChange={async (event) => { const file = event.target.files?.[0]; if (file) { const url = await uploadProductImage(file); if (url) setNewProdImage(url); } }} />{newProdImage && <img src={newProdImage} alt="Preview" style={{ marginTop: "0.4rem", width: 56, height: 56, objectFit: "cover", borderRadius: 6 }} />}</div>
-                <button type="submit" className="sa-btn sa-btn--green" disabled={busy || uploadingImage}>Add product</button>
-              </form></details>
+                <div className={styles.modalDialog} role="dialog" aria-modal="true" aria-labelledby="add-product-modal-title">
+                  <div className={styles.modalHeader}>
+                    <div>
+                      <h2 id="add-product-modal-title">Add product</h2>
+                      <p>Enter its stock and exact pickup location.</p>
+                    </div>
+                    <button type="button" className={styles.modalClose} aria-label="Close add product dialog" onClick={() => setAddProductOpen(false)}>×</button>
+                  </div>
+                  <form className={styles.staffForm}
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const res = await postAdminAction({
+                        action: "add_product",
+                        product_name: newProdName,
+                        brand: newProdBrand,
+                        category_slug: newProdCat,
+                        price: Number(newProdPrice),
+                        stock_quantity: Number(newProdStock),
+                        floor_number: Number(newProdFloor),
+                        section: newProdSection,
+                        aisle: newProdAisle,
+                        shelf_height: newProdShelf,
+                        image_path: newProdImage || null,
+                      });
+                      if (res?.ok) {
+                        setNewProdName("");
+                        setNewProdBrand("");
+                        setNewProdImage("");
+                        setUploadError("");
+                        setAddProductOpen(false);
+                      }
+                    }}
+                  >
+                    <div><label htmlFor="new-newProdName">Product name</label><input id="new-newProdName" type="text" value={newProdName} onChange={(event) => setNewProdName(event.target.value)} required /></div>
+                    <div><label htmlFor="new-newProdBrand">Brand</label><input id="new-newProdBrand" type="text" value={newProdBrand} onChange={(event) => setNewProdBrand(event.target.value)} /></div>
+                    <div><label htmlFor="new-newProdPrice">Price (₱)</label><input id="new-newProdPrice" type="number" value={newProdPrice} onChange={(event) => setNewProdPrice(event.target.value)} min="1" step="0.01" required /></div>
+                    <div><label htmlFor="new-newProdStock">Stock</label><input id="new-newProdStock" type="number" value={newProdStock} onChange={(event) => setNewProdStock(event.target.value)} min="0" step="1" required /></div>
+                    <div><label htmlFor="new-newProdSection">Section</label><input id="new-newProdSection" type="text" value={newProdSection} onChange={(event) => setNewProdSection(event.target.value)} required /></div>
+                    <div><label htmlFor="new-newProdAisle">Aisle</label><input id="new-newProdAisle" type="text" value={newProdAisle} onChange={(event) => setNewProdAisle(event.target.value)} required /></div>
+                    <div><label htmlFor="new-newProdShelf">Shelf</label><input id="new-newProdShelf" type="text" value={newProdShelf} onChange={(event) => setNewProdShelf(event.target.value)} required /></div>
+                    <div><label htmlFor="new-category">Category</label><select id="new-category" value={newProdCat} onChange={(event) => setNewProdCat(event.target.value)}>{categories.map((category) => <option key={category.id} value={category.slug}>{category.name}</option>)}</select></div>
+                    <div><label htmlFor="new-floor">Floor</label><select id="new-floor" value={newProdFloor} onChange={(event) => setNewProdFloor(event.target.value)}>{[1,2,3,4,5].map((floor) => <option key={floor} value={floor}>Floor {floor}</option>)}</select></div>
+                    <div>
+                      <label htmlFor="new-prod-image">Product image</label>
+                      <input id="new-prod-image" type="file" accept="image/*" disabled={uploadingImage} onChange={async (event) => { const file = event.target.files?.[0]; if (file) { const url = await uploadProductImage(file); if (url) setNewProdImage(url); } }} />
+                      {uploadingImage && <small>Uploading image...</small>}
+                      {uploadError && <span className={styles.uploadError}>{uploadError}</span>}
+                      {newProdImage && <img src={newProdImage} alt="Preview" className={styles.productThumb} style={{ marginTop: "0.4rem" }} />}
+                    </div>
+                    <div className={styles.modalActions}>
+                      <button type="button" className="sa-btn sa-btn--outline" onClick={() => setAddProductOpen(false)}>Cancel</button>
+                      <button type="submit" className="sa-btn sa-btn--green" disabled={busy || uploadingImage}>{uploadingImage ? "Uploading..." : "Add product"}</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
             <div className={styles.staffListHeading}><h2>Catalog <span>{catalogProducts.length}</span></h2><span>Pickup locations</span></div>
             <div className={styles.staffList}>
               {catalogProducts.length === 0 && <div className={styles.panel}><h2 className={styles.emptyTitle}>No matching products</h2><p className={styles.empty}>Try another search or add a product above.</p></div>}
               {catalogProducts.map((product) => {
                 const edit = prodEdits[product.product_id] ?? { stock_quantity: product.stock_quantity, add_stock: 0, floor_number: product.floor_number, section: product.section, aisle: product.aisle, shelf_height: product.shelf_height, image_path: product.image_path ?? "" };
+                const showPhoto = Boolean(product.image_path) && !brokenImages[product.product_id];
                 return <article key={product.product_id} className={styles.staffCard}>
-                  <header className={styles.staffCardHeader}><div><h3>{product.product_name}</h3><span>{[product.brand, product.category].filter(Boolean).join(" · ")}</span></div>{product.image_path && <img src={product.image_path} alt={product.product_name} style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 6 }} />}</header>
+                  <header className={styles.staffCardHeader}>
+                    <div><h3>{product.product_name}</h3><span>{[product.brand, product.category].filter(Boolean).join(" · ")}</span></div>
+                    {showPhoto ? (
+                      <img
+                        src={product.image_path!}
+                        alt={product.product_name}
+                        className={styles.productThumb}
+                        onError={() => setBrokenImages((prev) => ({ ...prev, [product.product_id]: true }))}
+                      />
+                    ) : (
+                      <div className={styles.productThumbPlaceholder}>No photo</div>
+                    )}
+                  </header>
                   <dl className={styles.staffContact}><div><dt>Stock</dt><dd>{product.stock_quantity} units · {product.availability_status}</dd></div><div><dt>Pickup location</dt><dd>{[`Floor ${product.floor_number}`, product.section, product.aisle, product.shelf_height].filter(Boolean).join(" · ")}</dd></div></dl>
                   <details className={styles.productEdit}><summary>Edit stock &amp; location</summary><form className={styles.staffForm} onSubmit={async (event) => {
                     event.preventDefault(); const result = await postAdminAction({ action: "update_product", product_id: product.product_id, ...edit });
-                    if (result?.ok) setProdEdits((previous) => { const next = { ...previous }; delete next[product.product_id]; return next; });
+                    if (result?.ok) {
+                      setBrokenImages((prev) => { const next = { ...prev }; delete next[product.product_id]; return next; });
+                      setProdEdits((previous) => { const next = { ...previous }; delete next[product.product_id]; return next; });
+                    }
                   }}>
                     {([ ["Current stock", "stock_quantity", "number"], ["Add stock", "add_stock", "number"], ["Section", "section", "text"], ["Aisle", "aisle", "text"], ["Shelf", "shelf_height", "text"] ] as const).map(([label, field, type]) => <div key={field}><label htmlFor={`product-${product.product_id}-${field}`}>{label}</label><input id={`product-${product.product_id}-${field}`} type={type} min={type === "number" ? 0 : undefined} required value={edit[field]} onChange={(event) => setProdEdits((previous) => ({ ...previous, [product.product_id]: { ...edit, [field]: type === "number" ? Number(event.target.value) : event.target.value } }))} /></div>)}
                     <div><label htmlFor={`product-${product.product_id}-floor`}>Floor</label><select id={`product-${product.product_id}-floor`} value={edit.floor_number} onChange={(event) => setProdEdits((previous) => ({ ...previous, [product.product_id]: { ...edit, floor_number: Number(event.target.value) } }))}>{[1,2,3,4,5].map((floor) => <option key={floor} value={floor}>Floor {floor}</option>)}</select></div>
-                    <div><label htmlFor={`product-${product.product_id}-image`}>Product image</label><input id={`product-${product.product_id}-image`} type="file" accept="image/*" disabled={uploadingImage} onChange={async (event) => { const file = event.target.files?.[0]; if (file) { const url = await uploadProductImage(file); if (url) setProdEdits((previous) => ({ ...previous, [product.product_id]: { ...edit, image_path: url } })); } }} /></div>
-                    <button type="submit" className="sa-btn sa-btn--green" disabled={busy || uploadingImage}>Save changes</button>
+                    <div>
+                      <label htmlFor={`product-${product.product_id}-image`}>Product image</label>
+                      <input id={`product-${product.product_id}-image`} type="file" accept="image/*" disabled={uploadingImage} onChange={async (event) => { const file = event.target.files?.[0]; if (file) { const url = await uploadProductImage(file); if (url) setProdEdits((previous) => ({ ...previous, [product.product_id]: { ...edit, image_path: url } })); } }} />
+                      {edit.image_path && <img src={edit.image_path} alt="Preview" className={styles.productThumb} style={{ marginTop: "0.4rem" }} />}
+                    </div>
+                    <button type="submit" className="sa-btn sa-btn--green" disabled={busy || uploadingImage}>{uploadingImage ? "Uploading..." : "Save changes"}</button>
                   </form></details>
                 </article>;
               })}
@@ -534,15 +624,91 @@ export function AdminClient({
                   </dl>
                   <footer className={styles.staffCardFooter}>
                     <span>{staff.is_active === 1 ? "Can sign in to staff portal" : "Staff portal access disabled"}</span>
-                    <button type="button" className="sa-btn sa-btn--outline sa-btn--sm" disabled={busy}
-                      aria-label={`${staff.is_active === 1 ? "Disable" : "Activate"} account for ${staff.full_name}`}
-                      onClick={() => void postAdminAction({ action: "toggle_staff", user_id: staff.user_id, is_active: staff.is_active === 1 ? 0 : 1 })}>
-                      {staff.is_active === 1 ? "Disable" : "Activate"}
-                    </button>
+                    <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        className="sa-btn sa-btn--outline sa-btn--sm"
+                        disabled={busy}
+                        onClick={() =>
+                          setEditingStaff({
+                            user_id: staff.user_id,
+                            username: staff.username,
+                            full_name: staff.full_name,
+                            email: staff.email ?? "",
+                            contact_number: staff.contact_number ?? "",
+                            password: "",
+                          })
+                        }
+                      >
+                        Edit
+                      </button>
+                      <button type="button" className="sa-btn sa-btn--outline sa-btn--sm" disabled={busy}
+                        aria-label={`${staff.is_active === 1 ? "Disable" : "Activate"} account for ${staff.full_name}`}
+                        onClick={() => void postAdminAction({ action: "toggle_staff", user_id: staff.user_id, is_active: staff.is_active === 1 ? 0 : 1 })}>
+                        {staff.is_active === 1 ? "Disable" : "Activate"}
+                      </button>
+                      <button
+                        type="button"
+                        className="sa-btn sa-btn--outline sa-btn--sm"
+                        style={{ color: "var(--sa-red)", borderColor: "var(--sa-red-border)" }}
+                        disabled={busy}
+                        aria-label={`Delete account for ${staff.full_name}`}
+                        onClick={() => {
+                          if (window.confirm(`Delete staff account "${staff.full_name}" (@${staff.username})? This cannot be undone.`)) {
+                            void postAdminAction({ action: "delete_staff", user_id: staff.user_id });
+                          }
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </footer>
                 </article>
               ))}
             </div>
+            {editingStaff && (
+              <div
+                className={styles.modalBackdrop}
+                role="presentation"
+                onClick={(event) => {
+                  if (event.target === event.currentTarget) setEditingStaff(null);
+                }}
+              >
+                <div className={styles.modalDialog} role="dialog" aria-modal="true" aria-labelledby="edit-staff-modal-title">
+                  <div className={styles.modalHeader}>
+                    <div>
+                      <h2 id="edit-staff-modal-title">Edit staff account</h2>
+                      <p>@{editingStaff.username}</p>
+                    </div>
+                    <button type="button" className={styles.modalClose} aria-label="Close edit staff dialog" onClick={() => setEditingStaff(null)}>×</button>
+                  </div>
+                  <form
+                    className={styles.staffForm}
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const res = await postAdminAction({
+                        action: "update_staff",
+                        user_id: editingStaff.user_id,
+                        full_name: editingStaff.full_name,
+                        email: editingStaff.email,
+                        contact_number: editingStaff.contact_number,
+                        password: editingStaff.password,
+                      });
+                      if (res?.ok) setEditingStaff(null);
+                    }}
+                  >
+                    <div><label htmlFor="edit-staff-full-name">Full name</label><input id="edit-staff-full-name" type="text" value={editingStaff.full_name} onChange={(e) => setEditingStaff({ ...editingStaff, full_name: e.target.value })} required /></div>
+                    <div><label htmlFor="edit-staff-email">Email <span>Optional</span></label><input id="edit-staff-email" type="email" value={editingStaff.email} onChange={(e) => setEditingStaff({ ...editingStaff, email: e.target.value })} /></div>
+                    <div><label htmlFor="edit-staff-contact">Contact number <span>Optional</span></label><input id="edit-staff-contact" type="tel" value={editingStaff.contact_number} onChange={(e) => setEditingStaff({ ...editingStaff, contact_number: e.target.value })} /></div>
+                    <div><label htmlFor="edit-staff-password">New password <span>Optional</span></label><input id="edit-staff-password" type="password" minLength={6} placeholder="Leave blank to keep current" value={editingStaff.password} onChange={(e) => setEditingStaff({ ...editingStaff, password: e.target.value })} /></div>
+                    <div className={styles.modalActions}>
+                      <button type="button" className="sa-btn sa-btn--outline" onClick={() => setEditingStaff(null)}>Cancel</button>
+                      <button type="submit" className="sa-btn sa-btn--green" disabled={busy}>{busy ? "Saving…" : "Save changes"}</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
           </>
         )}
 

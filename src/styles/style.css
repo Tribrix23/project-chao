@@ -84,6 +84,11 @@ button, input, select, textarea {
     font-size: inherit;
 }
 
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+    display: none;
+}
+
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
@@ -2379,6 +2384,13 @@ a:focus-visible {
     text-decoration: none;
     color: inherit;
     transition: transform 120ms ease-out;
+}
+
+.sa-bell-only-link:hover,
+.sa-bell-only-link:focus-visible,
+.sa-bell-only-link:hover *,
+.sa-bell-only-link:focus-visible * {
+    text-decoration: none;
 }
 
 .sa-bell-only-link:active {

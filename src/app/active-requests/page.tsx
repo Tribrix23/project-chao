@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { formatDatetime, formatPeso } from "@/lib/helpers";
+import { ensureSupabaseHydrated } from "@/lib/db";
 import { listActiveRequests } from "@/lib/repositories";
 import { getKioskToken } from "@/lib/session";
 import { TopBar } from "@/components/TopBar";
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ActiveRequestsPage() {
+  await ensureSupabaseHydrated();
   const activeRequests = listActiveRequests(50);
   const sessionToken = await getKioskToken();
 

@@ -10,6 +10,10 @@ database/*.sqlite-wal
 data/smartassist.json
 data/smartassist.json.*.tmp
 
+
+
 /data
+/staff/
 .phide/
 .env
+

@@ -1,8 +1,10 @@
 .login { max-width: 500px; padding-top: 2.5rem; }
-.roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem; background: var(--sa-surface-soft); border: 1px solid var(--sa-border); border-radius: 10px; padding: 0.25rem; margin-bottom: 2rem; }
-.roles a { min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; font-weight: 600; border-radius: 7px; color: var(--sa-text-muted); }
-.roles a[aria-current="page"] { color: var(--sa-green); background: var(--sa-surface); box-shadow: var(--sa-shadow-sm); }
-.login h1 { font-size: 1.85rem; letter-spacing: -0.04em; margin-top: 0.5rem; }
+.roleBadge { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; padding: 0.35rem 0.75rem; border-radius: 999px; margin-bottom: 0.9rem; }
+.staffBadge { background: rgba(22, 101, 52, 0.1); color: var(--sa-green); border: 1px solid rgba(22, 101, 52, 0.25); }
+.adminBadge { background: #143628; color: #f6c945; border: 1px solid #143628; }
+.adminCard { border-top: 4px solid #143628; background: var(--sa-surface); }
+.staffCard { border-top: 4px solid var(--sa-green); }
+.login h1 { font-size: 1.85rem; letter-spacing: -0.04em; margin-top: 0.25rem; }
 .login label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.4rem; }
 .login input { width: 100%; min-width: 0; min-height: 48px; }
 .login form > div:last-child { flex-direction: column; }

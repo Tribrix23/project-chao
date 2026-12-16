@@ -64,13 +64,23 @@ export function LoginForm({
     }
   }
 
+  const isAdmin = role === "Administrator";
+
   return (
     <main className={`sa-page-wrap sa-page-wrap--narrow ${styles.login}`} role="main">
-      <nav className={styles.roles} aria-label="Choose sign-in role">
-        <Link href="/login" aria-current={role === "Staff" ? "page" : undefined}>Staff</Link>
-        <Link href="/admin-login" aria-current={role === "Administrator" ? "page" : undefined}>Admin</Link>
-      </nav>
-      <p className="sa-eyebrow">{eyebrow}</p>
+      <div className={`${styles.roleBadge} ${isAdmin ? styles.adminBadge : styles.staffBadge}`}>
+        {isAdmin ? (
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          </svg>
+        ) : (
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+        )}
+        <span>{eyebrow}</span>
+      </div>
       <h1 className="sa-title">{title}</h1>
       <p className="sa-subtitle" style={{ marginBottom: "1.25rem" }}>
         {subtitle}
@@ -82,7 +92,7 @@ export function LoginForm({
         </div>
       )}
 
-      <section className="sa-card">
+      <section className={`sa-card ${isAdmin ? styles.adminCard : styles.staffCard}`}>
         <form onSubmit={handleSubmit} autoComplete="off" style={{ display: "grid", gap: "1rem" }}>
           <div className="sa-field">
             <label className="sa-label" htmlFor="username">
@@ -151,7 +161,7 @@ export function LoginForm({
           </div>
 
           <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-            <button type="submit" className="sa-btn sa-btn--green" disabled={loading}>
+            <button type="submit" className={`sa-btn ${isAdmin ? "sa-btn--yellow" : "sa-btn--green"}`} disabled={loading}>
               {loading ? "Signing in..." : submitLabel}
             </button>
             <Link href="/" className="sa-btn sa-btn--outline">

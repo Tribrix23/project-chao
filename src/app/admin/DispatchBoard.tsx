@@ -20,13 +20,66 @@ export function DispatchBoard({ initialFeed, onUpdate }: { initialFeed: Dispatch
     catch (problem) { setError(problem instanceof Error ? problem.message : "Unable to refresh dispatch."); }
   }, [receive]);
   useEffect(() => { const timer = window.setInterval(() => { if (!document.hidden) void refresh(); }, 10000); return () => window.clearInterval(timer); }, [refresh]);
+  useEffect(() => {
+    const es = new EventSource("/api/realtime");
+    const onUpdate = () => { void refresh(); };
+    es.addEventListener("update", onUpdate);
+    return () => {
+      es.removeEventListener("update", onUpdate);
+      es.close();
+    };
+  }, [refresh]);
   const visible = feed.requests.filter((request) => (view === "all" || (view === "waiting" ? request.assigned_staff_id === null : request.assigned_staff_id !== null)) && `${request.request_code} ${request.customer_name ?? ""} ${request.items.map((item) => item.product_name_snapshot).join(" ")}`.toLowerCase().includes(query.toLowerCase()));
   const selected = feed.requests.find((request) => request.request_id === targetId) ?? visible[0];
   const choice = selected ? choices[selected.request_id] ?? String(selected.candidates[0]?.user_id ?? "") : "";
   const candidate = selected?.candidates.find((staff) => String(staff.user_id) === choice);
   const canAssign = selected && ["Pending", "Assigned"].includes(selected.status) && selected.batch_id === null;
+  const autoAssignable = feed.requests.filter(
+    (request) => request.assigned_staff_id === null && request.status === "Pending" && request.batch_id === null && request.candidates.length > 0
+  );
+  async function autoAssignNearest() {
+    if (busy || autoAssignable.length === 0) return;
+    setBusy(true);
+    setError("");
+    let assignedCount = 0;
+    try {
+      for (const req of autoAssignable) {
+        const nearest = req.candidates[0];
+        if (!nearest) continue;
+        const response = await fetch("/api/dispatch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            request_id: req.request_id,
+            staff_id: nearest.user_id,
+            expected_staff_id: req.assigned_staff_id,
+            expected_status: req.status,
+          }),
+        });
+        const result = await response.json();
+        if (response.ok && result.ok) {
+          receive(result);
+          assignedCount++;
+        }
+      }
+      if (assignedCount > 0) {
+        showToast(`Auto-assigned ${assignedCount} request${assignedCount === 1 ? "" : "s"} to nearest staff.`, "success");
+      }
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "Could not auto-assign requests.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    if (busy || autoAssignable.length === 0) return;
+    void autoAssignNearest();
+    // Automatically assign waiting requests as soon as a nearest reachable staff member is available.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoAssignable.length, busy]);
+
   return <>
-    <header className={styles.heading}><div><h1>Dispatch center</h1><p>Review incoming requests. Assign the closest available team member.</p></div><div className={styles.summary}><span><strong>{feed.counts.waiting}</strong> waiting</span><span><strong>{feed.counts.assigned}</strong> assigned</span><span><strong>{feed.counts.available}</strong> mapped &amp; available</span><button type="button" onClick={() => { setError(""); void refresh(); }}>Refresh</button></div></header>
+    <header className={styles.heading}><div><h1>Dispatch center</h1><p>Review incoming requests. Nearest available team members are assigned automatically.</p></div><div className={styles.summary}><span><strong>{feed.counts.waiting}</strong> waiting</span><span><strong>{feed.counts.assigned}</strong> assigned</span><span><strong>{feed.counts.available}</strong> mapped &amp; available</span><button type="button" onClick={() => { setError(""); void refresh(); }}>Refresh</button></div></header>
     {error && <p className={styles.error} role="alert">{error}</p>}
     <div className={`${styles.workbench} ${mapEditing ? styles.mapEditing : ""}`}>
       <aside className={styles.inbox} aria-label="Dispatch inbox">

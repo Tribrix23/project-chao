@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import {
   addAuditLog,
+  deleteUserFromSupabase,
   getStore,
   manilaDaysAgoDate,
   nowManilaSql,
@@ -132,7 +133,10 @@ export async function POST(req: Request) {
         const nextImg = body.image_path.trim();
         prod.image_path = nextImg || null;
       }
-      void upsertProductToSupabase(prod);
+      const upserted = await upsertProductToSupabase(prod);
+      if (!upserted.ok) {
+        return NextResponse.json({ ok: false, message: upserted.error ?? "Could not save product to Supabase." }, { status: 502 });
+      }
 
       addAuditLog({
         user_id: user.user_id,
@@ -201,7 +205,11 @@ export async function POST(req: Request) {
         is_active: 1,
       };
       store.products.push(newProduct);
-      void upsertProductToSupabase(newProduct);
+      const upserted = await upsertProductToSupabase(newProduct);
+      if (!upserted.ok) {
+        store.products.pop();
+        return NextResponse.json({ ok: false, message: upserted.error ?? "Could not save product to Supabase." }, { status: 502 });
+      }
 
       addAuditLog({
         user_id: user.user_id,
@@ -310,6 +318,62 @@ export async function POST(req: Request) {
         ok: true,
         message: "Staff account status updated.",
       });
+    }
+
+    if (action === "update_staff") {
+      const targetUid = Number(body.user_id ?? 0);
+      const target = store.users.find((u) => u.user_id === targetUid && u.role === "Staff");
+      if (!target) return NextResponse.json({ ok: false, message: "Staff account not found." }, { status: 404 });
+
+      const fullName = String(body.full_name ?? "").trim();
+      const email = String(body.email ?? "").trim();
+      const contact = String(body.contact_number ?? "").trim();
+      const password = String(body.password ?? "");
+
+      if (!fullName) {
+        return NextResponse.json({ ok: false, message: "Full name is required." }, { status: 422 });
+      }
+      if (password && password.length < 6) {
+        return NextResponse.json({ ok: false, message: "Password must be at least 6 characters." }, { status: 422 });
+      }
+
+      target.full_name = fullName;
+      target.email = email || null;
+      target.contact_number = contact || null;
+      if (password) {
+        target.password_hash = bcrypt.hashSync(password, 10);
+      }
+
+      await upsertUserToSupabase(target);
+      addAuditLog({
+        user_id: user.user_id,
+        action: "Update Staff Account",
+        entity_type: "User",
+        entity_id: targetUid,
+        details: `Updated staff account #${targetUid} (${target.full_name}).`,
+      });
+      return NextResponse.json({ ok: true, message: `Updated ${target.full_name}.` });
+    }
+
+    if (action === "delete_staff") {
+      const targetUid = Number(body.user_id ?? 0);
+      const idx = store.users.findIndex((u) => u.user_id === targetUid && u.role === "Staff");
+      if (idx === -1) return NextResponse.json({ ok: false, message: "Staff account not found." }, { status: 404 });
+
+      if (store.requests.some((request) => request.assigned_staff_id === targetUid && !["Delivered", "Cancelled"].includes(request.status))) {
+        return NextResponse.json({ ok: false, message: "This staff member has active assignments. Reassign or complete their requests before deleting the account." }, { status: 409 });
+      }
+
+      const [removed] = store.users.splice(idx, 1);
+      await deleteUserFromSupabase(targetUid);
+      addAuditLog({
+        user_id: user.user_id,
+        action: "Delete Staff Account",
+        entity_type: "User",
+        entity_id: targetUid,
+        details: `Deleted staff account #${targetUid} (${removed.full_name} / @${removed.username}).`,
+      });
+      return NextResponse.json({ ok: true, message: `Deleted ${removed.full_name}.` });
     }
 
     return NextResponse.json({ ok: false, message: "Unknown action." }, { status: 400 });

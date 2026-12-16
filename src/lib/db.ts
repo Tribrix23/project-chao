@@ -4,6 +4,7 @@ import path from "node:path";
 import seedData from "./seedData.json";
 import { isSupabaseConfigured, supabaseFetch } from "./supabase";
 import { invalidateCache } from "./cache";
+import { emitRealtimeEvent } from "./realtime";
 
 export interface StoreUser {
   user_id: number;
@@ -218,7 +219,7 @@ function storeFile() {
   return process.env.SMARTASSIST_DATA_FILE || path.join(process.cwd(), "data", "smartassist.json");
 }
 
-export function saveStore() {
+export function saveStore(options: { emitRealtime?: boolean } = {}) {
   const snapshot = getStore();
   const file = storeFile();
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -231,6 +232,9 @@ export function saveStore() {
 
   if (!process.env.SMARTASSIST_DATA_FILE && isSupabaseConfigured()) {
     void syncStoreToSupabase(snapshot);
+  }
+  if (options.emitRealtime !== false) {
+    emitRealtimeEvent({ source: "admin", table: "store", eventType: "UPDATE" });
   }
 }
 
@@ -277,7 +281,7 @@ export async function hydrateStoreFromSupabase(): Promise<boolean> {
   }
 
   const productsRes = await supabaseFetch<StoreProduct[]>("products?select=*&order=product_id.asc");
-  if (productsRes.ok && Array.isArray(productsRes.data)) {
+  if (productsRes.ok && Array.isArray(productsRes.data) && productsRes.data.length > 0) {
     const store = getStore();
     store.products = productsRes.data;
     const maxPid = store.products.reduce((m, p) => Math.max(m, Number(p.product_id ?? 0)), 0) + 1;
@@ -288,13 +292,25 @@ export async function hydrateStoreFromSupabase(): Promise<boolean> {
   return loaded;
 }
 
-export async function upsertProductToSupabase(product: StoreProduct): Promise<void> {
-  if (process.env.SMARTASSIST_DATA_FILE || !isSupabaseConfigured()) return;
-  await supabaseFetch("products?on_conflict=product_id", {
+export async function upsertProductToSupabase(product: StoreProduct): Promise<{ ok: boolean; error: string | null }> {
+  if (process.env.SMARTASSIST_DATA_FILE || !isSupabaseConfigured()) return { ok: true, error: null };
+  const categories = getStore().categories;
+  if (categories.length > 0) {
+    await supabaseFetch("categories?on_conflict=id", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify(categories),
+    });
+  }
+  const res = await supabaseFetch("products?on_conflict=product_id", {
     method: "POST",
     headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
     body: JSON.stringify(product),
   });
+  if (!res.ok && res.error) {
+    console.warn("[supabase] product upsert failed:", res.error);
+  }
+  return { ok: res.ok, error: res.error };
 }
 
 export async function ensureSupabaseHydrated(force = false): Promise<void> {
@@ -329,8 +345,20 @@ export async function upsertUserToSupabase(user: StoreUser): Promise<void> {
       current_floor: user.current_floor ?? null,
       current_section: user.current_section ?? null,
       availability: user.availability ?? "Available",
-      location_updated_at: user.location_updated_at ?? null,
+      location_updated_at: user.location_updated_at
+        ? (user.location_updated_at.includes("+") || user.location_updated_at.endsWith("Z")
+            ? user.location_updated_at
+            : `${user.location_updated_at.replace(" ", "T")}+08:00`)
+        : null,
     }),
+  });
+}
+
+export async function deleteUserFromSupabase(userId: number): Promise<void> {
+  if (process.env.SMARTASSIST_DATA_FILE || !isSupabaseConfigured()) return;
+  await supabaseFetch(`users?user_id=eq.${userId}`, {
+    method: "DELETE",
+    headers: { Prefer: "return=minimal" },
   });
 }
 

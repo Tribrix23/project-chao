@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { autoAssignPendingRequests } from "@/lib/dispatch";
 import { submitAssistanceRequest } from "@/lib/repositories";
 import { ensureKioskToken, getBasketMap, setBasketMap } from "@/lib/session";
 
@@ -24,6 +25,7 @@ export async function POST(req: Request) {
     });
 
     if (result.ok) {
+      autoAssignPendingRequests();
       await setBasketMap({});
       return NextResponse.json(result, { status: 200 });
     }

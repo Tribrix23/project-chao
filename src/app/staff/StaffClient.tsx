@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import styles from "./staff.module.css";
 import { PortalSidebar } from "@/components/PortalSidebar";
-import type { MapArea } from "@/lib/store-layout";
+import type { MapArea, StoreLayout } from "@/lib/store-layout";
+import { StaffStoreMap } from "./StaffStoreMap";
 import type { DispatchStaff, FloorOption } from "@/lib/dispatch";
 import type { SuggestedBatch } from "@/lib/algorithms/batchingEngine";
 import { formatDatetime, formatPeso } from "@/lib/helpers";
@@ -41,11 +42,92 @@ export interface StaffProductOption {
   stock_quantity: number;
 }
 
+function playWebAlarmRing() {
+  if (typeof window === "undefined") return;
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    if (ctx.state === "suspended") {
+      void ctx.resume();
+    }
+    const now = ctx.currentTime;
+    // Urgent multi-pulse dual-tone alarm ring
+    const pulseStarts = [0, 0.26, 0.76, 1.02, 1.52, 1.78];
+    pulseStarts.forEach((delay) => {
+      const start = now + delay;
+      const duration = 0.2;
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc1.type = "sine";
+      osc1.frequency.setValueAtTime(880, start);
+      osc2.type = "sine";
+      osc2.frequency.setValueAtTime(1108.73, start);
+
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(0.16, start + 0.012);
+      gain.gain.setValueAtTime(0.16, start + duration - 0.02);
+      gain.gain.linearRampToValueAtTime(0.0001, start + duration);
+
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc1.start(start);
+      osc2.start(start);
+      osc1.stop(start + duration + 0.01);
+      osc2.stop(start + duration + 0.01);
+    });
+    window.setTimeout(() => {
+      void ctx.close().catch(() => {});
+    }, 2400);
+  } catch {
+    // Ignore Web Audio errors on restricted devices.
+  }
+}
+
+function triggerWebAlertFeedback(
+  title: string,
+  body: string,
+  options?: { requestPermission?: boolean }
+) {
+  playWebAlarmRing();
+  if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+    try {
+      navigator.vibrate([400, 140, 400, 140, 500]);
+    } catch {
+      // Ignore vibration errors on unsupported browsers.
+    }
+  }
+  if (typeof window !== "undefined" && "Notification" in window) {
+    if (Notification.permission === "granted") {
+      try {
+        new Notification(title, { body });
+      } catch {
+        // Ignore notification constructor errors.
+      }
+    } else if (options?.requestPermission && Notification.permission === "default") {
+      void Notification.requestPermission().then((perm) => {
+        if (perm === "granted") {
+          try {
+            new Notification(title, { body });
+          } catch {
+            // Ignore notification constructor errors.
+          }
+        }
+      }).catch(() => {});
+    }
+  }
+}
+
 export function StaffClient({
   authUser,
   presence,
   floors,
   areas,
+  layout,
   activeTab,
   priorityFilter,
   statusFilter,
@@ -61,6 +143,7 @@ export function StaffClient({
   presence: DispatchStaff;
   floors: FloorOption[];
   areas: MapArea[];
+  layout: StoreLayout | null;
   activeTab: string;
   priorityFilter: string;
   statusFilter: string;
@@ -104,15 +187,19 @@ export function StaffClient({
   // Live dashboard state (auto-refreshes every 5s on dashboard tab)
   const [liveQueue, setLiveQueue] = useState<HydratedRequest[]>(queueRows);
   const [liveKpis, setLiveKpis] = useState(kpiCounts);
+  const [liveLayout, setLiveLayout] = useState<StoreLayout | null>(layout);
   const [liveHelpCalls, setLiveHelpCalls] = useState<StaffHelpCallRow[]>(
     helpCalls.filter((h) => h.status === "open")
   );
+  const [testRinging, setTestRinging] = useState(false);
+  const prevAlertTotalRef = useRef<number>(kpiCounts.openCount + kpiCounts.helpCount);
 
   useEffect(() => {
     setLiveQueue(queueRows);
     setLiveKpis(kpiCounts);
+    setLiveLayout(layout);
     setLiveHelpCalls(helpCalls.filter((h) => h.status === "open"));
-  }, [queueRows, kpiCounts, helpCalls]);
+  }, [queueRows, kpiCounts, layout, helpCalls]);
 
   const pollStaffFeed = useCallback(async () => {
     try {
@@ -121,8 +208,20 @@ export function StaffClient({
       const data = await res.json();
       if (data.ok) {
         setFeedError("");
+        const nextKpis = data.kpiCounts ?? kpiCounts;
+        const nextTotal = (nextKpis.openCount ?? 0) + (nextKpis.helpCount ?? 0);
+        if (nextTotal > prevAlertTotalRef.current) {
+          triggerWebAlertFeedback(
+            `New SmartAssist Alert (${nextTotal} pending)`,
+            nextKpis.openCount > 0
+              ? `${nextKpis.openCount} assigned request(s) waiting for pickup.`
+              : `${nextKpis.helpCount} customer help call(s) waiting.`
+          );
+        }
+        prevAlertTotalRef.current = nextTotal;
         setLiveQueue(data.openQueue ?? []);
-        setLiveKpis(data.kpiCounts ?? kpiCounts);
+        setLiveKpis(nextKpis);
+        if (data.layout !== undefined) setLiveLayout(data.layout);
         setLiveHelpCalls(data.helpCalls ?? []);
 
       }
@@ -138,6 +237,19 @@ export function StaffClient({
       if (activeTab !== "dashboard") router.refresh();
     }, 5000);
     return () => window.clearInterval(id);
+  }, [activeTab, pollStaffFeed, router]);
+
+  useEffect(() => {
+    const es = new EventSource("/api/realtime");
+    const onUpdate = () => {
+      void pollStaffFeed();
+      if (activeTab !== "dashboard") router.refresh();
+    };
+    es.addEventListener("update", onUpdate);
+    return () => {
+      es.removeEventListener("update", onUpdate);
+      es.close();
+    };
   }, [activeTab, pollStaffFeed, router]);
 
   // Per-row state for status & cancel reason & priority override
@@ -225,6 +337,7 @@ export function StaffClient({
           items={[
             { href: "/staff?tab=bell", label: "Alerts", active: activeTab === "bell", count: liveKpis.openCount + liveKpis.helpCount },
             { href: "/staff?tab=dashboard", label: "Dashboard", active: activeTab === "dashboard", count: liveKpis.openCount + liveKpis.helpCount },
+            { href: "/staff?tab=map", label: "Store map", active: activeTab === "map" },
             { href: "/staff?tab=queue", label: "My requests", active: activeTab === "queue", count: liveKpis.openCount },
             { href: "/staff?tab=batches", label: "My batches", active: activeTab === "batches", count: suggestedBatches.length },
             { href: "/staff?tab=assist", label: "Create request", active: activeTab === "assist" },
@@ -241,7 +354,7 @@ export function StaffClient({
           return (
             <section className="sa-bell-only-stage" aria-label="Staff alerts">
               <Link href={targetHref} className="sa-bell-only-link">
-                <div className={`sa-bell-stage${totalAlerts > 0 ? " is-ringing" : ""}`}>
+                <div className={`sa-bell-stage${totalAlerts > 0 || testRinging ? " is-ringing" : ""}`}>
                   <span className="sa-bell-wave sa-bell-wave--left" aria-hidden="true" />
                   <span className="sa-bell-wave sa-bell-wave--right" aria-hidden="true" />
                   <div className="sa-bell-icon-wrap">
@@ -263,15 +376,47 @@ export function StaffClient({
                       : "Tap the bell to view your work dashboard."}
                 </p>
               </Link>
+              <div style={{ marginTop: "1rem" }}>
+                <button
+                  type="button"
+                  className="sa-btn sa-btn--outline sa-btn--sm"
+                  onClick={() => {
+                    setTestRinging(true);
+                    window.setTimeout(() => setTestRinging(false), 2200);
+                    triggerWebAlertFeedback(
+                      "SmartAssist Staff Alert (Test)",
+                      "Notification sound and vibration are working.",
+                      { requestPermission: true }
+                    );
+                    showToast("Test notification triggered (sound & vibration).");
+                  }}
+                >
+                  Try notification
+                </button>
+              </div>
             </section>
           );
         })()}
+        {activeTab === "map" && (
+          <>
+            <header className={styles.heading}>
+              <h1>Store map</h1>
+              <p>Your current location arrow and assigned item markers.</p>
+            </header>
+            <StaffStoreMap
+              layout={liveLayout}
+              floors={floors}
+              presence={presence}
+              openQueue={liveQueue}
+            />
+          </>
+        )}
         {activeTab === "dashboard" && (
           <>
             <header className={styles.heading}><h1>My work today</h1><p>Your assignments, pickup locations, and next steps.</p></header>
             <section className={styles.shiftCard}>
-              <div><span className={styles.shiftLabel}>Your availability</span><strong>{presence.eligible ? "Available for assignments" : presence.availability === "Busy" ? "Busy" : presence.availability === "Offline" ? "Offline" : "Confirm your location"}</strong>
-                <p>{presence.current_floor !== null ? `Floor ${presence.current_floor}${presence.current_section ? ` · ${presence.current_section}` : ""}` : "Set your floor and section to receive recommendations."}</p>
+              <div><span className={styles.shiftLabel}>Your availability</span><strong>{presence.availability === "Busy" ? "Busy" : presence.availability === "Offline" ? "Offline" : "Available for assignments"}</strong>
+                <p>{presence.current_floor !== null ? `Floor ${presence.current_floor}${presence.current_section ? ` · ${presence.current_section}` : ""}` : "Location tracked automatically"}</p>
               </div>
               <Link href="/staff?tab=availability" className="sa-btn sa-btn--outline sa-btn--sm">Update availability</Link>
             </section>
@@ -310,8 +455,7 @@ export function StaffClient({
                 <div><label htmlFor="presence-availability">Availability</label><select id="presence-availability" value={myAvailability} onChange={(event) => setMyAvailability(event.target.value as DispatchStaff["availability"])}>
                   <option>Available</option><option>Busy</option><option>Offline</option>
                 </select></div>
-                <p className={styles.fieldHint}>Location is self-reported. Confirm it when you move; it expires after 4 hours. Busy or offline staff are excluded from recommendations.</p>
-                {presence.location_updated_at && <p className={styles.fieldHint}>Last confirmed: {formatDatetime(presence.location_updated_at)}{!presence.fresh && " · Please confirm again"}</p>}
+                <p className={styles.fieldHint}>Location and availability are synced automatically with Supabase.</p>
                 <button type="submit" className="sa-btn sa-btn--green" disabled={busy}>{busy ? "Saving…" : "Save availability"}</button>
               </form>
             </section>
@@ -326,10 +470,10 @@ export function StaffClient({
             </header>
 
             <section className={styles.summary} aria-label="Queue overview">
-              <div><strong>{kpiCounts.openCount}</strong><span>Open requests</span></div>
-              <div><strong>{kpiCounts.highCount}</strong><span>High priority</span></div>
+              <div><strong>{liveKpis.openCount}</strong><span>Open requests</span></div>
+              <div><strong>{liveKpis.highCount}</strong><span>High priority</span></div>
               <Link href="/staff?tab=batches"><strong>{suggestedBatches.length}</strong><span>Suggested batches</span></Link>
-              <Link href="/staff?tab=help"><strong>{kpiCounts.helpCount}</strong><span>Help calls</span></Link>
+              <Link href="/staff?tab=help"><strong>{liveKpis.helpCount}</strong><span>Help calls</span></Link>
             </section>
 
             <form method="get" action="/staff" className={styles.filters}>

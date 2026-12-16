@@ -127,3 +127,21 @@ export function assignRequest(adminId: number, requestId: number, staffId: numbe
   addAuditLog({ user_id: adminId, action: previous === null ? "Dispatch Request" : "Reassign Request", entity_type: "Request", entity_id: requestId, details: `${request.request_code} assigned to ${staff.full_name}. ${staff.reason}. Previous staff: ${previous ?? "none"}.` });
   return staff;
 }
+
+export function autoAssignPendingRequests(actorId = 0): number {
+  const store = getStore();
+  const adminId = actorId || store.users.find((u) => u.role === "Administrator")?.user_id || 1;
+  let assignedCount = 0;
+  for (const req of store.requests) {
+    if (req.status !== "Pending" || req.assigned_staff_id !== null || req.batch_id !== null) continue;
+    const candidates = rankedStaff(req.request_id, store);
+    if (candidates.length === 0) continue;
+    try {
+      assignRequest(adminId, req.request_id, candidates[0].user_id, null, "Pending");
+      assignedCount++;
+    } catch {
+      // Skip if concurrently updated
+    }
+  }
+  return assignedCount;
+}

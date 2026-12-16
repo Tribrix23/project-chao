@@ -2,10 +2,12 @@ import React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { formatDatetime, formatPeso } from "@/lib/helpers";
+import { ensureSupabaseHydrated } from "@/lib/db";
 import {
   countActiveRequests,
   getAllRequestStatuses,
   getRequestByCode,
+  listActiveRequests,
 } from "@/lib/repositories";
 import { TopBar } from "@/components/TopBar";
 import { BottomNav } from "@/components/BottomNav";
@@ -21,6 +23,7 @@ export default async function TrackPage({
   searchParams: Promise<{ code?: string }>;
 }) {
   const sp = await searchParams;
+  await ensureSupabaseHydrated();
   const rawCode = (sp.code ?? "").trim();
   const searched = rawCode !== "";
   const request = searched ? getRequestByCode(rawCode) : null;
@@ -31,6 +34,8 @@ export default async function TrackPage({
 
   const allStatuses = getAllRequestStatuses();
   const activeCount = countActiveRequests();
+  const recentActive = !searched ? listActiveRequests(4) : [];
+  const firstActiveCode = recentActive[0]?.request_code ?? null;
 
   const stagePillClass = request
     ? request.status_code === "delivered"
@@ -62,7 +67,7 @@ export default async function TrackPage({
                 name="code"
                 defaultValue={rawCode.toUpperCase()}
                 className="sa-input sa-input--code"
-                placeholder="e.g., SA-H4WK"
+                placeholder="Enter request code"
                 autoComplete="off"
                 required
               />
@@ -200,14 +205,30 @@ export default async function TrackPage({
           <section className="sa-empty-state">
             <h2 className="sa-empty-state__title">Ready to check your request</h2>
             <p className="sa-empty-state__desc">
-              Enter your SmartAssist code above (or try a sample code such as{" "}
-              <strong>SA-H4WK</strong>, <strong>SA-M8RT</strong>,{" "}
-              <strong>SA-R2EN</strong>, or <strong>SA-D3LV</strong>) to view retrieval progress.
+              {recentActive.length > 0 ? (
+                <>
+                  Enter your SmartAssist code above (or try an active code such as{" "}
+                  {recentActive.map((item, idx) => (
+                    <React.Fragment key={item.request_code}>
+                      {idx > 0 && (idx === recentActive.length - 1 ? ", or " : ", ")}
+                      <strong>{item.request_code}</strong>
+                    </React.Fragment>
+                  ))}
+                  ) to view retrieval progress.
+                </>
+              ) : (
+                "Enter your SmartAssist code above to view retrieval progress."
+              )}
             </p>
             <div className="sa-empty-state__actions">
-              <Link href="/track?code=SA-H4WK" className="sa-btn sa-btn--yellow sa-btn--sm">
-                Try SA-H4WK
-              </Link>
+              {firstActiveCode && (
+                <Link
+                  href={`/track?code=${encodeURIComponent(firstActiveCode)}`}
+                  className="sa-btn sa-btn--yellow sa-btn--sm"
+                >
+                  Try {firstActiveCode}
+                </Link>
+              )}
               <Link href="/active-requests" className="sa-btn sa-btn--outline sa-btn--sm">
                 View active requests
               </Link>
