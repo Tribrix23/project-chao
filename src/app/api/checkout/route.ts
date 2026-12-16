@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
+import { ensureSupabaseHydrated } from "@/lib/db";
 import { autoAssignPendingRequests } from "@/lib/dispatch";
 import { submitAssistanceRequest } from "@/lib/repositories";
 import { ensureKioskToken, getBasketMap, setBasketMap } from "@/lib/session";
 
 export async function POST(req: Request) {
   try {
+    await ensureSupabaseHydrated();
     const body = (await req.json()) as {
       service_point_id?: number;
       submission_token?: string;

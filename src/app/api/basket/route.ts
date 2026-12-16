@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ensureSupabaseHydrated } from "@/lib/db";
 import { formatPeso, isProductPurchasable } from "@/lib/helpers";
 import { getBasketSummary, getProductById } from "@/lib/repositories";
 import {
@@ -18,6 +19,7 @@ export async function POST(req: Request) {
   }
 
   try {
+    await ensureSupabaseHydrated();
     const body = (await req.json()) as {
       action?: string;
       product_id?: number;
