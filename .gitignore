@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+.DS_Store
+*.log
+database/*.sqlite-journal
+database/*.sqlite-wal
+
+data/smartassist.json
+data/smartassist.json.*.tmp
+
+/data
+.phide/
+.env

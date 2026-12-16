@@ -1,0 +1,140 @@
+{
+  "users": [],
+  "categories": [
+    {
+      "id": 1,
+      "slug": "pantry",
+      "name": "Pantry",
+      "sort_order": 1
+    },
+    {
+      "id": 2,
+      "slug": "household",
+      "name": "Household",
+      "sort_order": 2
+    },
+    {
+      "id": 3,
+      "slug": "appliances",
+      "name": "Appliances",
+      "sort_order": 3
+    },
+    {
+      "id": 4,
+      "slug": "hardware",
+      "name": "Hardware",
+      "sort_order": 4
+    },
+    {
+      "id": 5,
+      "slug": "baby-care",
+      "name": "Baby Care",
+      "sort_order": 5
+    },
+    {
+      "id": 6,
+      "slug": "toys",
+      "name": "Toys",
+      "sort_order": 6
+    },
+    {
+      "id": 7,
+      "slug": "health-personal-care",
+      "name": "Health & Personal Care",
+      "sort_order": 7
+    },
+    {
+      "id": 8,
+      "slug": "garden-outdoor",
+      "name": "Garden & Outdoor",
+      "sort_order": 8
+    },
+    {
+      "id": 9,
+      "slug": "pet-care",
+      "name": "Pet Care",
+      "sort_order": 9
+    },
+    {
+      "id": 10,
+      "slug": "office-school",
+      "name": "Office & School",
+      "sort_order": 10
+    }
+  ],
+  "service_points": [
+    {
+      "id": 1,
+      "code": "service-desk",
+      "name": "Service Desk",
+      "floor_label": "Ground Floor",
+      "description": "Main customer service desk near the front entrance.",
+      "sort_order": 1
+    },
+    {
+      "id": 2,
+      "code": "ground-entrance",
+      "name": "Main Entrance Waiting Area",
+      "floor_label": "Ground Floor",
+      "description": "Seated assistance area beside the main doors.",
+      "sort_order": 2
+    },
+    {
+      "id": 3,
+      "code": "assistance-counter",
+      "name": "Assistance Counter",
+      "floor_label": "Ground Floor",
+      "description": "Dedicated priority and accessibility handover counter.",
+      "sort_order": 3
+    }
+  ],
+  "request_statuses": [
+    {
+      "id": 1,
+      "code": "pending",
+      "label": "Pending",
+      "badge_description": "Pending: Waiting for a staff member",
+      "stage_order": 1,
+      "is_terminal": 0
+    },
+    {
+      "id": 2,
+      "code": "assigned",
+      "label": "Assigned",
+      "badge_description": "Assigned: Staff member assigned",
+      "stage_order": 2,
+      "is_terminal": 0
+    },
+    {
+      "id": 3,
+      "code": "in_retrieval",
+      "label": "In Retrieval",
+      "badge_description": "In Retrieval: Collecting your items",
+      "stage_order": 3,
+      "is_terminal": 0
+    },
+    {
+      "id": 4,
+      "code": "en_route",
+      "label": "En Route to Customer",
+      "badge_description": "En Route: Heading to handover point",
+      "stage_order": 4,
+      "is_terminal": 0
+    },
+    {
+      "id": 5,
+      "code": "delivered",
+      "label": "Delivered",
+      "badge_description": "Delivered: Handover complete",
+      "stage_order": 5,
+      "is_terminal": 1
+    }
+  ],
+  "products": [],
+  "requests": [],
+  "request_items": [],
+  "ml_records": [],
+  "batches": [],
+  "help_calls": [],
+  "audit_logs": []
+}

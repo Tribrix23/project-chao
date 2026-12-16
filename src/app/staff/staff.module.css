@@ -1,0 +1,116 @@
+.main {
+  width: 100%;
+  max-width: 1040px;
+}
+
+.heading { margin: 0.5rem 0 1.5rem; }
+.heading h1 {
+  margin: 0 0 0.4rem;
+  color: var(--sa-text-heading);
+  font-size: clamp(1.65rem, 3vw, 2.15rem);
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  font-weight: 750;
+  text-wrap: balance;
+}
+.heading p { margin: 0; color: var(--sa-text-muted); font-size: 0.92rem; }
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block: 1px solid var(--sa-border);
+  padding: 1rem 0;
+  margin-bottom: 1.5rem;
+  gap: 1rem;
+}
+.summary > * { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.summary strong { font-size: 1.65rem; font-weight: 750; line-height: 1.2; color: var(--sa-text-heading); font-variant-numeric: tabular-nums; }
+.summary span { font-size: 0.8rem; color: var(--sa-text-muted); }
+.summary a:hover span { color: var(--sa-green); text-decoration: underline; }
+
+.filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 0.75rem; margin-bottom: 1.75rem; }
+.filters > div { display: grid; gap: 0.4rem; min-width: 0; }
+.filters label { font-size: 0.8rem; font-weight: 650; color: var(--sa-text-muted); }
+.filters select { width: 100%; min-width: 0; max-width: 100%; min-height: 44px; padding: 0.6rem; font-size: 0.85rem; background-color: var(--sa-surface); }
+.reset { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; font-size: 0.8rem; font-weight: 600; padding: 0.5rem; text-decoration: underline; text-underline-offset: 3px; }
+.listHeading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.4rem; margin-bottom: 0.8rem; }
+.listHeading h2 { margin: 0; font-size: 1rem; font-weight: 700; }
+.listHeading h2 span { margin-left: 0.35rem; color: var(--sa-text-muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.listHeading > span { font-size: 0.75rem; color: var(--sa-text-muted); }
+
+.request { min-width: 0; background: var(--sa-surface); border: 1px solid var(--sa-border); border-radius: 14px; padding: 1.25rem; display: grid; gap: 1rem; overflow-wrap: anywhere; }
+.requestHeader { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+.requestHeader h3 { margin: 0; color: var(--sa-text-heading); font-size: 1.1rem; letter-spacing: -0.02em; }
+.status { font-size: 0.75rem; padding: 0.25rem 0.65rem; }
+.badges { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-top: -0.5rem; }
+.priority { font-size: 0.75rem; font-weight: 650; color: var(--sa-text-muted); }
+.high { color: var(--sa-red); }
+.metadata { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem 1.25rem; }
+.metadata dt { color: var(--sa-text-muted); font-size: 0.75rem; margin-bottom: 0.15rem; }
+.metadata dd { margin: 0; font-size: 0.86rem; font-weight: 600; line-height: 1.5; }
+.note { margin: 0; padding: 0.7rem 0.85rem; background: var(--sa-surface-soft); border-left: 2px solid var(--sa-green-border); font-size: 0.85rem; }
+.note strong { display: block; margin-bottom: 0.2rem; font-size: 0.75rem; color: var(--sa-text-muted); }
+.items { border-block: 1px solid var(--sa-border); padding: 0.85rem 0; font-size: 0.85rem; }
+.items summary { font-weight: 600; }
+.items summary span { font-weight: 400; color: var(--sa-text-muted); margin-left: 0.3rem; white-space: nowrap; }
+.items ul { margin: 0.35rem 0 0; padding: 0 0 0.25rem 1.1rem; display: grid; gap: 0.2rem; }
+.items li { padding-top: 0.5rem; }
+.request summary { cursor: pointer; }
+.request summary:focus-visible { outline: 3px solid var(--sa-yellow); outline-offset: 4px; }
+.actions { display: grid; gap: 1rem; }
+.statusForm, .overrideForm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.6rem; align-items: center; }
+.request select, .request input { width: 100%; min-width: 0; max-width: 100%; font-size: 0.85rem; min-height: 44px; }
+.statusForm input { grid-column: 1 / -1; grid-row: 2; }
+.request button { min-height: 44px; white-space: normal; font-size: 0.8rem; }
+.priorityDetails { color: var(--sa-text-muted); font-size: 0.8rem; }
+.priorityDetails summary { padding: 0.35rem 0; }
+.priorityDetails p { margin: 0.65rem 0; line-height: 1.6; }
+.overrideForm { margin-top: 0.8rem; }
+
+.section { margin-bottom: 2rem; }
+.cardButton { justify-self: start; padding-inline: 1.25rem; }
+.codes { display: grid; gap: 0.4rem; }
+.codes > span { font-size: 0.75rem; color: var(--sa-text-muted); }
+.codes > div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.codes > div span { font-size: 0.78rem; font-weight: 600; background: var(--sa-surface-soft); border-radius: 6px; padding: 0.3rem 0.5rem; }
+.empty { padding: 1.5rem; border: 1px dashed var(--sa-border-strong); border-radius: 12px; color: var(--sa-text-muted); }
+.empty h3 { margin: 0 0 0.4rem; font-size: 1rem; color: var(--sa-text-heading); }
+.empty p { margin: 0; max-width: 55ch; font-size: 0.9rem; }
+.empty a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 0.5rem; font-size: 0.85rem; font-weight: 600; text-decoration: underline; }
+.helpCode { font-size: 0.8rem; font-weight: 650; color: var(--sa-text-muted); }
+.helpTopic { margin: -0.25rem 0 0; font-size: 1.05rem; line-height: 1.45; font-weight: 700; color: var(--sa-text-heading); }
+.formCard { max-width: 640px; padding: 1.5rem; border: 1px solid var(--sa-border); border-radius: 14px; background: var(--sa-surface); }
+.assistForm { display: grid; gap: 1.25rem; }
+.assistForm > div { min-width: 0; margin: 0; display: grid; gap: 0.4rem; }
+.assistForm label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; font-size: 0.85rem; font-weight: 650; }
+.assistForm input, .assistForm select, .assistForm textarea { width: 100%; min-width: 0; max-width: 100%; min-height: 48px; font-size: 1rem; padding: 0.65rem 0.75rem; border: 1px solid var(--sa-border-strong); border-radius: 8px; color: var(--sa-text); background: var(--sa-surface); }
+.assistForm textarea { resize: vertical; line-height: 1.5; }
+.assistForm button { width: 100%; min-height: 48px; margin-top: 0.25rem; font-size: 0.9rem; }
+.optional { font-size: 0.75rem; font-weight: 400; color: var(--sa-text-muted); }
+.fieldHint { margin: 0; font-size: 0.78rem; color: var(--sa-text-muted); }
+.shiftCard { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:1rem; padding:1.1rem; border:1px solid var(--sa-border); border-radius:12px; background:var(--sa-surface); margin-bottom:1.5rem; }
+.shiftLabel { display:block; color:var(--sa-text-muted); font-size:0.75rem; margin-bottom:0.35rem; }
+.shiftCard strong { color:var(--sa-text-heading); font-size:1rem; }
+.shiftCard p { margin:0.4rem 0 0; font-size:0.8rem; color:var(--sa-text-muted); }
+.pickupPreview { display:block; border:1px solid var(--sa-border); border-radius:12px; background:var(--sa-surface); padding:1rem; transition:background 150ms ease; }
+.pickupPreview:hover { background:var(--sa-surface-soft); text-decoration:none; }
+.pickupPreview header { display:flex; flex-wrap:wrap; justify-content:space-between; gap:0.5rem; }
+.pickupPreview header > span { font-size:0.75rem; color:var(--sa-text-muted); }
+.pickupPreview p { margin:0.6rem 0 0.3rem; color:var(--sa-text); font-size:0.85rem; }
+.pickupPreview > span { color:var(--sa-text-muted); font-size:0.8rem; }
+
+@media (max-width: 600px) {
+  .heading { margin-top: 0.5rem; margin-bottom: 1.25rem; }
+  .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.5rem; padding: 1rem 0; margin-bottom: 1.25rem; }
+  .summary > * { flex-direction: row; align-items: center; gap: 0.65rem; }
+  .summary strong { font-size: 1.4rem; }
+  .summary span { font-size: 0.75rem; line-height: 1.4; }
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 0.75rem; margin-bottom: 1.25rem; }
+  .reset { grid-column: 1 / -1; justify-self: end; padding: 0.25rem 0; }
+  .request { padding: 1rem; }
+  .formCard { padding: 1rem; }
+}
+
+@media (max-width: 350px) {
+  .statusForm, .overrideForm { grid-template-columns: minmax(0, 1fr); }
+}
