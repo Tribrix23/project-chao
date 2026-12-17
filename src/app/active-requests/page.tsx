@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ActiveRequestsPage() {
-  await ensureSupabaseHydrated();
+  await ensureSupabaseHydrated(true);
   const activeRequests = listActiveRequests(50);
   const sessionToken = await getKioskToken();
 

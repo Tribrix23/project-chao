@@ -23,7 +23,7 @@ export default async function TrackPage({
   searchParams: Promise<{ code?: string }>;
 }) {
   const sp = await searchParams;
-  await ensureSupabaseHydrated();
+  await ensureSupabaseHydrated(true);
   const rawCode = (sp.code ?? "").trim();
   const searched = rawCode !== "";
   const request = searched ? getRequestByCode(rawCode) : null;
