@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { dispatchFeed } from "@/lib/dispatch";
 import { evaluateAgainstBaseline } from "@/lib/algorithms/randomForestPriority";
-import { getStore, manilaDaysAgoDate, todayManilaDate } from "@/lib/db";
+import { ensureSupabaseHydrated, getStore, manilaDaysAgoDate, todayManilaDate } from "@/lib/db";
 import { parseManilaSqlTimestamp } from "@/lib/helpers";
 import { getCategories } from "@/lib/repositories";
 import { getAuthUser } from "@/lib/session";
@@ -33,6 +33,7 @@ export default async function AdminPage({
   if (!authUser || authUser.role !== "Administrator") {
     redirect("/admin-login");
   }
+  await ensureSupabaseHydrated(true);
 
   const sp = await searchParams;
   const activeTab = ["dispatch", "analytics", "model", "catalog", "staff", "audit"].includes(

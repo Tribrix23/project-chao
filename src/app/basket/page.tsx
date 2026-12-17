@@ -1,5 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
+import { ensureSupabaseHydrated } from "@/lib/db";
 import { availabilityLabel, formatPeso } from "@/lib/helpers";
 import {
   countActiveRequests,
@@ -11,11 +12,14 @@ import { TopBar } from "@/components/TopBar";
 import { BottomNav } from "@/components/BottomNav";
 import { BasketClient, type BasketDisplaySummary } from "./BasketClient";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Shopping basket",
 };
 
 export default async function BasketPage() {
+  await ensureSupabaseHydrated();
   const basketMap = await getBasketMap();
   const basket = getBasketSummary(basketMap);
   const activeCount = countActiveRequests();

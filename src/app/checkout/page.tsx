@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import React from "react";
 import type { Metadata } from "next";
+import { ensureSupabaseHydrated } from "@/lib/db";
 import { formatPeso } from "@/lib/helpers";
 import {
   countActiveRequests,
@@ -12,11 +13,14 @@ import { TopBar } from "@/components/TopBar";
 import { BottomNav } from "@/components/BottomNav";
 import { CheckoutClient } from "./CheckoutClient";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Submit request",
 };
 
 export default async function CheckoutPage() {
+  await ensureSupabaseHydrated();
   const basketMap = await getBasketMap();
   const basket = getBasketSummary(basketMap);
   const servicePoints = getServicePoints();

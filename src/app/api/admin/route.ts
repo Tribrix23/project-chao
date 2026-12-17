@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import {
   addAuditLog,
   deleteUserFromSupabase,
+  ensureSupabaseHydrated,
   getStore,
   manilaDaysAgoDate,
   nowManilaSql,
@@ -99,6 +100,7 @@ export async function POST(req: Request) {
   }
 
   try {
+    await ensureSupabaseHydrated();
     const body = (await req.json()) as Record<string, unknown>;
     const action = String(body.action ?? "").trim();
     const store = getStore();

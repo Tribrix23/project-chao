@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { ensureSupabaseHydrated } from "@/lib/db";
 import {
   availabilityLabel,
   effectiveAvailability,
@@ -22,6 +23,7 @@ export async function generateMetadata({
 }: {
   searchParams: Promise<{ id?: string }>;
 }): Promise<Metadata> {
+  await ensureSupabaseHydrated();
   const sp = await searchParams;
   const pid = Number.parseInt(sp.id ?? "0", 10);
   const product = getProductById(pid);
@@ -35,6 +37,7 @@ export default async function ProductPage({
 }: {
   searchParams: Promise<{ id?: string }>;
 }) {
+  await ensureSupabaseHydrated();
   const sp = await searchParams;
   const pid = Number.parseInt(sp.id ?? "0", 10);
   const product = getProductById(pid);

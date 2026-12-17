@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { ensureSupabaseHydrated } from "@/lib/db";
 import { formatPeso } from "@/lib/helpers";
 import { countActiveRequests, getRequestByCode } from "@/lib/repositories";
 import { TopBar } from "@/components/TopBar";
@@ -12,6 +13,7 @@ export async function generateMetadata({
 }: {
   searchParams: Promise<{ code?: string }>;
 }): Promise<Metadata> {
+  await ensureSupabaseHydrated();
   const sp = await searchParams;
   const code = (sp.code ?? "").trim().toUpperCase();
   const req = code ? getRequestByCode(code) : null;
@@ -25,6 +27,7 @@ export default async function ConfirmationPage({
 }: {
   searchParams: Promise<{ code?: string }>;
 }) {
+  await ensureSupabaseHydrated();
   const sp = await searchParams;
   const code = (sp.code ?? "").trim().toUpperCase();
   const request = code ? getRequestByCode(code) : null;

@@ -216,16 +216,22 @@ export function getStore(): InMemoryStore {
 // Local, single-server storage. Write a complete snapshot atomically so dispatch
 // assignments and stock reservations survive development/server restarts.
 function storeFile() {
-  return process.env.SMARTASSIST_DATA_FILE || path.join(process.cwd(), "data", "smartassist.json");
+  if (process.env.SMARTASSIST_DATA_FILE) return process.env.SMARTASSIST_DATA_FILE;
+  if (process.env.VERCEL) return path.join("/tmp", "smartassist.json");
+  return path.join(process.cwd(), "data", "smartassist.json");
 }
 
 export function saveStore(options: { emitRealtime?: boolean } = {}) {
   const snapshot = getStore();
   const file = storeFile();
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const temporary = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(temporary, JSON.stringify(snapshot), { mode: 0o600 });
-  fs.renameSync(temporary, file);
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const temporary = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(temporary, JSON.stringify(snapshot), { mode: 0o600 });
+    fs.renameSync(temporary, file);
+  } catch {
+    // Ignore read-only filesystem errors on serverless runtimes; Supabase holds durable state.
+  }
 
   invalidateCache("all");
   globalForStore.__supabaseHydratedAt = Date.now();
