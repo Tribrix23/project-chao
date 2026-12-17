@@ -55,11 +55,19 @@ export async function POST(req: Request) {
       }
     }
 
-    // Fallback to local public/uploads/products when S3 is unconfigured or unreachable
-    const uploadDir = path.join(process.cwd(), "public", "uploads", "products");
-    await fs.mkdir(uploadDir, { recursive: true });
-    await fs.writeFile(path.join(uploadDir, filename), bytes);
-    return NextResponse.json({ ok: true, url: `/uploads/products/${filename}`, key });
+    if (!process.env.VERCEL) {
+      try {
+        const uploadDir = path.join(process.cwd(), "public", "uploads", "products");
+        await fs.mkdir(uploadDir, { recursive: true });
+        await fs.writeFile(path.join(uploadDir, filename), bytes);
+        return NextResponse.json({ ok: true, url: `/uploads/products/${filename}`, key });
+      } catch {
+        // Fall through to inline data URL when filesystem is read-only.
+      }
+    }
+
+    const dataUrl = `data:${file.type};base64,${bytes.toString("base64")}`;
+    return NextResponse.json({ ok: true, url: dataUrl, key });
   } catch (err) {
     return NextResponse.json(
       { ok: false, message: err instanceof Error ? err.message : "Could not upload image." },

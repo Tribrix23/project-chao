@@ -8,12 +8,14 @@ import { TopBar } from "@/components/TopBar";
 import { BottomNav } from "@/components/BottomNav";
 import { CopyCodeButton } from "./CopyCodeButton";
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({
   searchParams,
 }: {
   searchParams: Promise<{ code?: string }>;
 }): Promise<Metadata> {
-  await ensureSupabaseHydrated();
+  await ensureSupabaseHydrated(true);
   const sp = await searchParams;
   const code = (sp.code ?? "").trim().toUpperCase();
   const req = code ? getRequestByCode(code) : null;
@@ -27,7 +29,7 @@ export default async function ConfirmationPage({
 }: {
   searchParams: Promise<{ code?: string }>;
 }) {
-  await ensureSupabaseHydrated();
+  await ensureSupabaseHydrated(true);
   const sp = await searchParams;
   const code = (sp.code ?? "").trim().toUpperCase();
   const request = code ? getRequestByCode(code) : null;

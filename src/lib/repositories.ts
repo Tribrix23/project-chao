@@ -764,7 +764,7 @@ export function getRecentHelpCalls(sessionToken: string, limit = 5): HelpCallRec
 export function resolveProductImage(imagePath: string | null | undefined): string | null {
   if (!imagePath) return null;
   const trimmed = imagePath.trim();
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^(https?:\/\/|data:image\/)/i.test(trimmed)) return trimmed;
   const clean = trimmed.replace(/\\/g, "/").replace(/^\/+/, "");
   if (!clean || clean.includes("..")) return null;
   const publicPath = path.join(process.cwd(), "public", ...clean.split("/"));

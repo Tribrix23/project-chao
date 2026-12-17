@@ -182,7 +182,7 @@ const globalForStore = globalThis as unknown as {
   __supabaseHydratedAt?: number;
 };
 
-const SUPABASE_CACHE_TTL_MS = 30_000;
+const SUPABASE_CACHE_TTL_MS = process.env.VERCEL ? 0 : 30_000;
 
 function cloneSeed(): InMemoryStore {
   const s = structuredClone(seedData) as unknown as Omit<InMemoryStore, "nextIds">;
